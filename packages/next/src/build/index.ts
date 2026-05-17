@@ -4168,6 +4168,15 @@ export default async function build(
         }
       }
 
+      await nextBuildSpan
+        .traceChild('complete-swc-helper-traces')
+        .traceAsyncFn(async () => {
+          const { addSwcHelperEsmFilesToTraceFiles } =
+            require('./swc-helper-trace') as typeof import('./swc-helper-trace')
+
+          await addSwcHelperEsmFilesToTraceFiles(distDir)
+        })
+
       if (isCompileMode) {
         Log.info(
           `Build ran with "compile" mode, to finalize the build run either "generate" or "generate-env" mode as well`

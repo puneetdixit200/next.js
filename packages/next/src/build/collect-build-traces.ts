@@ -21,6 +21,7 @@ import { nodeFileTrace } from 'next/dist/compiled/@vercel/nft'
 import { normalizePagePath } from '../shared/lib/page-path/normalize-page-path'
 import { normalizeAppPath } from '../shared/lib/router/utils/app-paths'
 import isError from '../lib/is-error'
+import { addSwcHelperEsmFiles } from './swc-helper-trace'
 import type { NodeFileTraceReasons } from '@vercel/nft'
 import type { RoutesUsingEdgeRuntime } from './utils'
 
@@ -480,6 +481,8 @@ export async function collectBuildTraces({
               curTracedFiles.add(file)
             }
 
+            await addSwcHelperEsmFiles(curTracedFiles, traceOutputDir)
+
             await fs.writeFile(
               traceOutputPath,
               JSON.stringify({
@@ -515,6 +518,11 @@ export async function collectBuildTraces({
         addToTracedFiles(root, relativeModulePath, serverTracedFiles)
         addToTracedFiles(root, relativeModulePath, minimalServerTracedFiles)
       }
+
+      await Promise.all([
+        addSwcHelperEsmFiles(serverTracedFiles, distDir),
+        addSwcHelperEsmFiles(minimalServerTracedFiles, distDir),
+      ])
 
       const serverTracedFilesSorted = Array.from(serverTracedFiles)
       serverTracedFilesSorted.sort()
@@ -644,7 +652,7 @@ export async function collectBuildTraces({
         }
         const combined = new Set([...traceContent.files, ...includes])
 
-        if (combinedExcludes?.size) {
+        const applyCombinedExcludes = () => {
           const resolvedGlobs = [...combinedExcludes].map((exclude) =>
             path.join(dir, exclude)
           )
@@ -660,6 +668,16 @@ export async function collectBuildTraces({
               combined.delete(file)
             }
           })
+        }
+
+        if (combinedExcludes?.size) {
+          applyCombinedExcludes()
+        }
+
+        await addSwcHelperEsmFiles(combined, pageDir)
+
+        if (combinedExcludes?.size) {
+          applyCombinedExcludes()
         }
 
         // overwrite trace file with custom includes/excludes
